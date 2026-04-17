@@ -1,0 +1,42 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environment
+.env
+.env.*
+
+# ML model caches
+model/
+modelcache/
+*.pt
+*.bin
+
+# Generated outputs
+generated_images/
+
+# Frontend
+luciddeck-ui/node_modules/
+luciddeck-ui/dist/
+luciddeck-ui/dist-ssr/
+luciddeck-ui/*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/
+.idea/
+.DS_Store
+*.suo
+*.sw?
+
+# OS
+Thumbs.db
