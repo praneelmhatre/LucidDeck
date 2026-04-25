@@ -27,8 +27,7 @@ GENERATION_CONFIG = {
     "temperature": 0.6,
     "top_p": 0.9,
     "top_k": 32,
-    "max_output_tokens": 512,
-    # Force JSON so we can parse reliably
+    "max_output_tokens": 1024,
     "response_mime_type": "application/json",
 }
 
@@ -115,6 +114,11 @@ def summarize_with_gemini(text: str) -> Dict[str, object]:
             raise GeminiQuotaExceeded(str(e)) from e
         except GeminiQuotaExceeded:
             raise
+        except json.JSONDecodeError as e:
+            raw = getattr(resp, "text", "")[:200] if "resp" in dir() else ""
+            logger.warning("Gemini attempt %d JSON parse error: %s | raw: %r", attempt + 1, e, raw)
+            last_err = e
+            time.sleep(0.6 * (2 ** attempt))
         except Exception as e:
             last_err = e
             logger.warning("Gemini attempt %d failed: %s", attempt + 1, e)
