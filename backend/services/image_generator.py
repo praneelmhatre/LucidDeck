@@ -1,10 +1,12 @@
 # backend/services/image_generator.py
 from __future__ import annotations
-import os, re, hashlib, time
+import os, re, hashlib, time, threading, logging
 from pathlib import Path
 from typing import Optional
 
 from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 # ---- Config ----
 IMAGES_DIR = Path(os.getenv("LUCIDDECK_IMAGES_DIR", "generated_images")).resolve()
@@ -19,6 +21,7 @@ IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 
 # Lazy globals for diffusers
 _pipe = None
+_pipe_lock = threading.Lock()
 
 def _slug(s: str) -> str:
     s = re.sub(r"\s+", "-", s.strip().lower())
@@ -42,32 +45,35 @@ def _cache_path(title: str, bullets: list[str] | None, style: Optional[str]) -> 
 
 def _ensure_diffusers():
     global _pipe
-    if _pipe is not None:
+    with _pipe_lock:
+        if _pipe is not None:
+            return _pipe
+        try:
+            import torch
+            from diffusers import StableDiffusionPipeline
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Diffusers not available: {e}")
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        logger.info("Loading Stable Diffusion pipeline on %s…", device)
+        _pipe = StableDiffusionPipeline.from_pretrained(MODEL_ID, safety_checker=None)
+        _pipe = _pipe.to(device)
+        try:
+            _pipe.enable_attention_slicing()
+        except Exception:
+            pass
+        logger.info("Stable Diffusion pipeline ready")
         return _pipe
-    try:
-        import torch
-        from diffusers import StableDiffusionPipeline
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Diffusers not available: {e}")
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    _pipe = StableDiffusionPipeline.from_pretrained(MODEL_ID, safety_checker=None)
-    _pipe = _pipe.to(device)
-    try:
-        _pipe.enable_attention_slicing()
-    except Exception:
-        pass
-    return _pipe
 
 def _generate_with_diffusers(prompt: str, out_path: Path):
-    import torch
     pipe = _ensure_diffusers()
-    image = pipe(
-        prompt=prompt,
-        num_inference_steps=STEPS,
-        guidance_scale=GUIDANCE,
-        height=HEIGHT,
-        width=WIDTH,
-    ).images[0]
+    with _pipe_lock:
+        image = pipe(
+            prompt=prompt,
+            num_inference_steps=STEPS,
+            guidance_scale=GUIDANCE,
+            height=HEIGHT,
+            width=WIDTH,
+        ).images[0]
     image.save(out_path)
 
 def _generate_with_replicate(prompt: str, out_path: Path):

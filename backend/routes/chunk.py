@@ -1,14 +1,15 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import Literal
 from backend.services.transcript_chunker import chunk_transcript
 
 router = APIRouter()
 
 class ChunkRequest(BaseModel):
     transcript: str
-    method: str = "sentence"  # "sentence" or "char"
-    sentences_per_chunk: int = 4
-    chars_per_chunk: int = 500
+    method: Literal["sentence", "char"] = "sentence"
+    sentences_per_chunk: int = Field(default=4, ge=1, le=20)
+    chars_per_chunk: int = Field(default=500, ge=50, le=5000)
 
 class ChunkResponse(BaseModel):
     chunks: list[str]

@@ -5,12 +5,14 @@ Gemini-based summarizer for LucidDeck.
 """
 
 from __future__ import annotations
-import os, time, json
+import os, time, json, logging
 from typing import Dict, List
 from dotenv import load_dotenv
 import google.generativeai as genai
 from google.generativeai.types import HarmCategory, HarmBlockThreshold
 from google.api_core.exceptions import ResourceExhausted
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 _API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
@@ -19,8 +21,7 @@ if not _API_KEY:
 
 genai.configure(api_key=_API_KEY)
 
-# Choose the model you have access to
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 GENERATION_CONFIG = {
     "temperature": 0.6,
@@ -37,13 +38,15 @@ SAFETY = {
     HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_NONE,
 }
 
-PROMPT = """You will summarize a transcript chunk into one slide.
+PROMPT = """You will summarize a transcript chunk into one presentation slide.
 
 Return STRICT JSON with this schema:
 {
-  "title": "concise, 4-10 words",
+  "title": "concise paraphrase, 4-10 words, do NOT copy exact phrasing from the transcript",
   "bullets": [
-    "5-7 sharp bullets, 6-14 words each",
+    "5-7 bullets, 6-14 words each",
+    "Each bullet must be a self-contained insight — not a sentence fragment",
+    "Bullets must flow logically (e.g., problem → cause → solution, or context → finding → implication)",
     "No markdown, no colons at line start, no emojis"
   ]
 }
@@ -51,8 +54,9 @@ Return STRICT JSON with this schema:
 Rules:
 - If the chunk is noise or has no clear facts, synthesize a neutral topic from what *is* clear.
 - Do NOT include code fences, markdown, or extra keys.
-- Keep bullets factual; avoid filler like "in conclusion".
+- Keep bullets factual and informative; avoid filler like "in conclusion" or "it is important to note".
 - Use sentence case for title, no trailing period.
+- Minimum 3 bullets; maximum 7.
 
 TRANSCRIPT CHUNK:
 \"\"\"{TEXT}\"\"\""""
@@ -102,19 +106,18 @@ def summarize_with_gemini(text: str) -> Dict[str, object]:
             title = (data.get("title") or "").strip()
             bullets = [b.strip() for b in (data.get("bullets") or []) if isinstance(b, str) and b.strip()]
 
-            # Treat weak output as failure so fallback can trigger
-            if not title or len(bullets) < 2:
+            if not title or len(bullets) < 3:
                 raise RuntimeError("Gemini returned empty or weak content")
 
             return {"title": title, "bullets": bullets}
 
         except ResourceExhausted as e:
-            # Google API 429 / quota exceeded
             raise GeminiQuotaExceeded(str(e)) from e
+        except GeminiQuotaExceeded:
+            raise
         except Exception as e:
             last_err = e
-            print(f"❌ Gemini summarizer error: {e}")
-            # backoff: 0.6s, 1.2s, then give up
+            logger.warning("Gemini attempt %d failed: %s", attempt + 1, e)
             time.sleep(0.6 * (2 ** attempt))
 
     # All retries failed

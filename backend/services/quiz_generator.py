@@ -80,9 +80,11 @@ def build_mcq_from_cloze(sentence: str, answer: str, corpus_keywords: List[str])
             distractors.append(w)
         if len(distractors) >= 3:
             break
-    # Fallback distractors if corpus too small
+    # Fallback distractors: use common filler words that are clearly wrong but not nonsensical
+    _FALLBACK_POOL = ["process", "system", "method", "result", "factor", "concept", "approach", "element"]
+    fallback_iter = iter(w for w in _FALLBACK_POOL if w.lower() != answer.lower())
     while len(distractors) < 3:
-        distractors.append(answer[::-1][:len(answer)])  # trivial but different
+        distractors.append(next(fallback_iter, "other"))
     opts = distractors + [answer]
     random.shuffle(opts)
     q = sentence  # already blanked
@@ -97,7 +99,6 @@ def generate_quiz(text: str, n_items: int = 12, modes: List[str] = None) -> List
     keywords = extract_keywords(text, top_k=60)
 
     items: List[QuizItem] = []
-    random.seed(42)
     random.shuffle(sents)
 
     for s in sents:

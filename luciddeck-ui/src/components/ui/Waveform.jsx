@@ -128,10 +128,22 @@ export default function Waveform({
   return (
     <div className="mt-3 w-full">
       <div
-        className="rounded-lg bg-white/5 ring-1 ring-white/10 overflow-hidden"
+        className="relative rounded-lg bg-white/5 ring-1 ring-white/10 overflow-hidden"
         onDoubleClick={togglePlay}
       >
-        <div ref={containerRef} className="w-full" />
+        {/* Loading skeleton shown until waveform is ready */}
+        {!isReady && (
+          <div className="absolute inset-0 flex items-center justify-center gap-1 px-4">
+            {Array.from({ length: 40 }).map((_, i) => (
+              <div
+                key={i}
+                className="flex-1 rounded-full bg-white/20 animate-pulse"
+                style={{ height: `${20 + Math.sin(i * 0.8) * 14}px`, animationDelay: `${i * 30}ms` }}
+              />
+            ))}
+          </div>
+        )}
+        <div ref={containerRef} className="w-full" style={isReady ? {} : { opacity: 0 }} />
       </div>
 
       {/* Controls */}
@@ -145,7 +157,7 @@ export default function Waveform({
             {isPlaying ? "Pause" : "Play"}
           </button>
           <span className="tabular-nums">
-            {fmt(time.cur)} / {fmt(time.dur)}
+            {isReady ? `${fmt(time.cur)} / ${fmt(time.dur)}` : "Loading…"}
           </span>
         </div>
         <span className="opacity-60">Double-click waveform to play/pause</span>

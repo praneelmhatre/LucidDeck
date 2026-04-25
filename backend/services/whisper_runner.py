@@ -1,11 +1,18 @@
-import os, tempfile, asyncio
+import os, tempfile, asyncio, logging, time
 from functools import lru_cache
 from fastapi import UploadFile
 import whisper  # pip install openai-whisper (needs ffmpeg)
 
+logger = logging.getLogger(__name__)
+_MODEL_SIZE = os.getenv("WHISPER_MODEL", "small")
+
 @lru_cache()
 def _load_model():
-    return whisper.load_model("base")
+    t0 = time.perf_counter()
+    logger.info("Loading Whisper model '%s'…", _MODEL_SIZE)
+    m = whisper.load_model(_MODEL_SIZE)
+    logger.info("Whisper '%s' loaded in %.1fs", _MODEL_SIZE, time.perf_counter() - t0)
+    return m
 
 async def transcribe_audio(file: UploadFile, lang: str | None = None) -> str:
     ext = os.path.splitext(file.filename or "")[-1] or ".wav"
@@ -17,14 +24,19 @@ async def transcribe_audio(file: UploadFile, lang: str | None = None) -> str:
     model = _load_model()
 
     def _run_sync():
-        return model.transcribe(tmp_path, language=lang) if lang else model.transcribe(tmp_path)
+        t0 = time.perf_counter()
+        res = model.transcribe(tmp_path, language=lang) if lang else model.transcribe(tmp_path)
+        logger.info("Transcription completed in %.1fs", time.perf_counter() - t0)
+        return res
 
     try:
-        result = await asyncio.to_thread(_run_sync)   # <-- offload blocking call
+        result = await asyncio.to_thread(_run_sync)
         return (result.get("text") or "").strip()
     finally:
-        try: os.remove(tmp_path)
-        except OSError: pass
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
 
 
 

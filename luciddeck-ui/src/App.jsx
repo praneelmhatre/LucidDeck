@@ -8,6 +8,8 @@ import {
   FileText,
   Disc3,
   Check,
+  Trash2,
+  PlusCircle,
 } from "lucide-react";
 import Waveform from "./components/ui/Waveform";
 
@@ -88,12 +90,13 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const t = await listTemplates(); // {key: path}
+        const t = await listTemplates();
         setTemplates(t || {});
-        const first = Object.keys(t || {})[0];
+        const def = import.meta.env.VITE_DEFAULT_TEMPLATE;
+        const first = (def && t?.[def]) ? def : Object.keys(t || {})[0];
         if (first) setTemplate(first);
       } catch (e) {
-        setStatus("Templates error: " + (e.message || e));
+        setStatus(e.message || "Could not load templates — is the backend running?");
       }
     })();
   }, []);
@@ -131,10 +134,17 @@ export default function App() {
       .join(". ");
   }
 
+  const _warnLargeFile = (f) => {
+    if (f && f.size > 100 * 1024 * 1024) {
+      setStatus("Large file detected — transcription may take several minutes.");
+    }
+  };
+
   // actions
   const doGenerate = async () => {
     if (!file) return;
     try {
+      _warnLargeFile(file);
       setBusy(true);
       setStatus("Transcribing & summarizing…");
       setProgress(20);
@@ -155,7 +165,10 @@ export default function App() {
       setQuizItems([]);
       setTimeout(() => setProgress(0), 700);
     } catch (e) {
-      setStatus("Generate error: " + (e.message || e));
+      const msg = e.code === "GEMINI_QUOTA_EXCEEDED"
+        ? "Gemini quota exceeded — slides generated using T5 fallback"
+        : "Generate error: " + (e.message || e);
+      setStatus(msg);
       setProgress(0);
     } finally {
       setBusy(false);
@@ -185,6 +198,7 @@ export default function App() {
   const doOneClick = async () => {
     if (!file || !template) return;
     try {
+      _warnLargeFile(file);
       setBusy(true);
       setStatus("Generating & exporting…");
       const { blob, usedModel } = await generateAndExport({
@@ -202,7 +216,10 @@ export default function App() {
       // new export -> clear any older quiz (optional)
       setQuizItems([]);
     } catch (e) {
-      setStatus("One-click error: " + (e.message || e));
+      const msg = e.code === "GEMINI_QUOTA_EXCEEDED"
+        ? "Gemini quota exceeded — try again or wait a moment"
+        : "One-click error: " + (e.message || e);
+      setStatus(msg);
     } finally {
       setBusy(false);
     }
@@ -261,6 +278,10 @@ export default function App() {
           : s
       )
     );
+  const removeSlide = (i) =>
+    setSlides((prev) => prev.filter((_, k) => k !== i));
+  const addSlide = () =>
+    setSlides((prev) => [...prev, { title: "", bullets: [""] }]);
 
   // thumbnail helper (served from /public/thumbnails/<key>.png)
   const thumbFor = (key) => `/thumbnails/${key}.png`;
@@ -287,11 +308,18 @@ export default function App() {
             <Badge>{usedModel || "model"}</Badge>
             <div className="hidden items-center gap-2 md:flex">
               <span className="text-xs text-white/60">Lang</span>
-              <Input
-                value={lang}
-                onChange={(e) => setLang(e.target.value)}
-                className="h-8 w-20"
-              />
+              <Select value={lang} onValueChange={setLang}>
+                <SelectTrigger className="h-8 w-28">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en">English</SelectItem>
+                  <SelectItem value="es">Spanish</SelectItem>
+                  <SelectItem value="hi">Hindi</SelectItem>
+                  <SelectItem value="fr">French</SelectItem>
+                  <SelectItem value="de">German</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <Button
               onClick={doOneClick}
@@ -400,8 +428,10 @@ export default function App() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="en">English</SelectItem>
-                        {/* <SelectItem value="es">Spanish</SelectItem>
-                        <SelectItem value="hi">Hindi</SelectItem> */}
+                        <SelectItem value="es">Spanish</SelectItem>
+                        <SelectItem value="hi">Hindi</SelectItem>
+                        <SelectItem value="fr">French</SelectItem>
+                        <SelectItem value="de">German</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -527,6 +557,7 @@ export default function App() {
                   No slides yet. Generate first.
                 </motion.div>
               ) : (
+                <>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {slides.map((s, i) => (
                     <motion.div
@@ -537,7 +568,7 @@ export default function App() {
                       className="rounded-xl border border-white/10 bg-white/5 p-4"
                     >
                       <div className="mb-3 flex items-center gap-2">
-                        <span className="grid h-6 w-6 place-items-center rounded-full bg-white/10 text-xs font-bold">
+                        <span className="grid h-6 w-6 flex-shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold">
                           {i + 1}
                         </span>
                         <Input
@@ -546,6 +577,14 @@ export default function App() {
                           placeholder={`Slide ${i + 1} title`}
                           className="bg-white/5"
                         />
+                        <Button
+                          variant="ghost"
+                          className="flex-shrink-0 text-rose-400/80 hover:text-rose-400"
+                          title="Delete slide"
+                          onClick={() => removeSlide(i)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                       <ul className="space-y-2">
                         {(s.bullets || []).map((b, j) => (
@@ -577,6 +616,12 @@ export default function App() {
                     </motion.div>
                   ))}
                 </div>
+                <div className="mt-4 flex justify-center">
+                  <Button variant="outline" className="gap-2" onClick={addSlide}>
+                    <PlusCircle className="h-4 w-4" /> Add Slide
+                  </Button>
+                </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -619,13 +664,13 @@ export default function App() {
             </CardHeader>
             <CardContent className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div className="grid grid-cols-3 gap-3">
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2 border-indigo-400/40 text-indigo-300">
                   <FileDown className="h-4 w-4" /> .PPTX
                 </Button>
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2 opacity-40 cursor-not-allowed" disabled title="Coming soon">
                   <MonitorPlay className="h-4 w-4" /> Reveal.js
                 </Button>
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2 opacity-40 cursor-not-allowed" disabled title="Coming soon">
                   <FileText className="h-4 w-4" /> PDF
                 </Button>
               </div>
