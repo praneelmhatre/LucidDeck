@@ -43,6 +43,16 @@ export async function exportPptx(payload /* {slides, template, include_cover, in
   return res.blob();
 }
 
+export async function exportPdf(payload /* {slides, template, include_cover, include_closing} */) {
+  const res = await fetch(`${SERVER_URL}/api/export-pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  await _checkStatus(res);
+  return res.blob();
+}
+
 export async function generateQuiz({ text, n_items = 12, modes = ["cloze", "mcq", "tf"] }) {
   const res = await fetch(`${SERVER_URL}/api/quiz/generate`, {
     method: "POST",

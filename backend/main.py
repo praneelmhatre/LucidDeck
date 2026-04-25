@@ -1,6 +1,6 @@
 import os, asyncio, logging
 from fastapi import FastAPI, Request
-from backend.routes import transcribe, chunk, summarize_gemini, generate, export, generate_and_export
+from backend.routes import transcribe, chunk, summarize_gemini, generate, export, generate_and_export, export_pdf as export_pdf_routes
 from fastapi.middleware.cors import CORSMiddleware
 from backend.routes import quiz as quiz_routes
 from fastapi.staticfiles import StaticFiles
@@ -45,6 +45,7 @@ app.include_router(chunk.router, prefix="/api")
 app.include_router(summarize_gemini.router, prefix="/api")
 app.include_router(generate.router, prefix="/api")
 app.include_router(export.router, prefix="/api")
+app.include_router(export_pdf_routes.router, prefix="/api")
 app.include_router(generate_and_export.router, prefix="/api")
 app.include_router(images_routes.router)
 app.mount("/generated_images", StaticFiles(directory="generated_images"), name="generated_images")

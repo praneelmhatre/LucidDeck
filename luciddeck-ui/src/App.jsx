@@ -17,8 +17,9 @@ import {
   listTemplates,
   generateDeck,
   exportPptx,
+  exportPdf,
   generateAndExport,
-  generateQuiz, // <-- from ./api
+  generateQuiz,
 } from "./api";
 
 import { Button } from "./components/ui/button";
@@ -180,16 +181,29 @@ export default function App() {
     try {
       setBusy(true);
       setStatus("Exporting PPTX…");
-      const blob = await exportPptx({
-        slides,
-        template,
-        include_cover,
-        include_closing,
-      });
+      const blob = await exportPptx({ slides, template, include_cover, include_closing });
       download(blob, "LucidDeck.pptx");
       setStatus("Downloaded LucidDeck.pptx");
     } catch (e) {
       setStatus("Export error: " + (e.message || e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doPdfExport = async () => {
+    if (!canExport) return;
+    try {
+      setBusy(true);
+      setStatus("Converting to PDF via LibreOffice…");
+      const blob = await exportPdf({ slides, template, include_cover, include_closing });
+      download(blob, "LucidDeck.pdf");
+      setStatus("Downloaded LucidDeck.pdf");
+    } catch (e) {
+      const msg = e.message?.includes("LibreOffice")
+        ? e.message
+        : "PDF export error: " + (e.message || e);
+      setStatus(msg);
     } finally {
       setBusy(false);
     }
@@ -670,7 +684,12 @@ export default function App() {
                 <Button variant="outline" className="gap-2 opacity-40 cursor-not-allowed" disabled title="Coming soon">
                   <MonitorPlay className="h-4 w-4" /> Reveal.js
                 </Button>
-                <Button variant="outline" className="gap-2 opacity-40 cursor-not-allowed" disabled title="Coming soon">
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  onClick={doPdfExport}
+                  disabled={!canExport || busy}
+                >
                   <FileText className="h-4 w-4" /> PDF
                 </Button>
               </div>
