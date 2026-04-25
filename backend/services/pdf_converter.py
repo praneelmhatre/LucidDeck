@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 _SOFFICE_CANDIDATES = [
     "soffice",
+    r"D:\Installed_Soft\LibreOffice\program\soffice.exe",
     r"C:\Program Files\LibreOffice\program\soffice.exe",
     r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
     "/usr/bin/soffice",
