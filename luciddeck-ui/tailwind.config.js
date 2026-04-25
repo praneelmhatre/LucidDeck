@@ -28,6 +28,8 @@ export default {
         accentForeground: "hsl(var(--accent-foreground))",
         muted: "hsl(var(--muted))",
         mutedForeground: "hsl(var(--muted-foreground))",
+        popover: "hsl(var(--popover))",
+        popoverForeground: "hsl(var(--popover-foreground))",
         ring: "hsl(var(--ring))",
         card: "hsl(var(--card))",
         cardForeground: "hsl(var(--card-foreground))",

@@ -51,6 +51,7 @@ Return STRICT JSON with this schema:
 }
 
 Rules:
+- Respond in the same language as the transcript chunk. If the transcript is in Spanish, write the title and bullets in Spanish. If English, write in English.
 - If the chunk is noise or has no clear facts, synthesize a neutral topic from what *is* clear.
 - Do NOT include code fences, markdown, or extra keys.
 - Keep bullets factual and informative; avoid filler like "in conclusion" or "it is important to note".
